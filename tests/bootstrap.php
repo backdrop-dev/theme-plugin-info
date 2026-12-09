@@ -41,8 +41,39 @@ function sanitize_text_field( $value ) { return trim( strip_tags( (string) $valu
 function wp_strip_all_tags( $value ) { return strip_tags( (string) $value ); }
 function wp_parse_args( $args, $defaults ) { return array_merge( $defaults, (array) $args ); }
 function esc_html( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
+function esc_attr( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
+function esc_html__( $value, $domain = null ) { return esc_html( $value ); }
+function __( $value, $domain = null ) { return (string) $value; }
+function wp_nonce_field( $action, $name ) { return ''; }
 function esc_url( $value ) { return (string) $value; }
 function get_option( $key ) { return 'Y-m-d'; }
+function post_type_exists( $post_type ) { return true; }
+function selected( $selected, $current, $echo = true ) {
+	$out = (string) $selected === (string) $current ? 'selected="selected"' : '';
+	if ( $echo ) {
+		echo $out;
+	}
+	return $out;
+}
+
+$GLOBALS['meta_boxes'] = [];
+function add_meta_box( $id, $title, $callback, $screen, $context = null, $priority = null, $callback_args = null ) {
+	$GLOBALS['meta_boxes'][] = [ 'id' => $id, 'title' => $title, 'screen' => $screen ];
+}
+
+if ( ! class_exists( 'WP_Widget' ) ) {
+	class WP_Widget {
+		public function __construct( $id_base = false, $name = '', $widget_options = [], $control_options = [] ) {}
+		public function get_field_id( $field_name ) { return 'widget-' . $field_name; }
+		public function get_field_name( $field_name ) { return $field_name; }
+	}
+}
+
+$GLOBALS['post_meta'] = [];
+function get_post_meta( $post_id, $key, $single = false ) {
+	$value = $GLOBALS['post_meta'][ $post_id ][ $key ] ?? '';
+	return $single ? $value : [ $value ];
+}
 
 spl_autoload_register( function ( $class ) {
 	$prefix = 'Backdrop\\ThemePluginInfo\\';

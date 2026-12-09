@@ -35,6 +35,34 @@ if ( ! function_exists( __NAMESPACE__ . '\\theme_plugin_info' ) ) {
 	}
 }
 
+if ( ! function_exists( __NAMESPACE__ . '\\theme_plugin_info_title' ) ) {
+	/**
+	 * Returns the display title for a theme or a plugin.
+	 *
+	 * `Theme Info` for a theme, `Plugin Info` for a plugin, and the
+	 * generic `Theme / Plugin Info` when the type is unknown — the
+	 * generic form is only used where no type is known yet, e.g. the
+	 * widget type name in the admin, or a meta box for an item whose
+	 * type cannot be determined.
+	 *
+	 * @since  0.1.0
+	 * @param  string  $type  `theme`, `plugin` or `''` (unknown).
+	 * @return string
+	 */
+	function theme_plugin_info_title( string $type ): string {
+
+		if ( 'plugin' === $type ) {
+			return __( 'Plugin Info', 'theme-plugin-info' );
+		}
+
+		if ( 'theme' === $type ) {
+			return __( 'Theme Info', 'theme-plugin-info' );
+		}
+
+		return __( 'Theme / Plugin Info', 'theme-plugin-info' );
+	}
+}
+
 if ( ! function_exists( __NAMESPACE__ . '\\theme_info' ) ) {
 	/**
 	 * Fetches information for one theme.

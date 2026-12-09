@@ -29,6 +29,10 @@ class Widget extends \WP_Widget {
 	 */
 	public function __construct() {
 
+		// The registered widget name stays generic: WordPress
+		// registers a widget type once, before any instance (and
+		// therefore any type) is known. The per-instance title
+		// shown on the front end is conditional — see widget().
 		parent::__construct(
 			'theme-plugin-info',
 			__( 'Theme / Plugin Info', 'theme-plugin-info' ),
@@ -62,9 +66,14 @@ class Widget extends \WP_Widget {
 
 		echo $args['before_widget'];
 
-		if ( ! empty( $instance['title'] ) ) {
-			echo $args['before_title'] . esc_html( $instance['title'] ) . $args['after_title'];
-		}
+		// The title is conditional on the widget's type: `Theme
+		// Info` for a theme, `Plugin Info` for a plugin. A title
+		// set in the widget settings is used as-is.
+		$title = ! empty( $instance['title'] )
+			? (string) $instance['title']
+			: theme_plugin_info_title( $type );
+
+		echo $args['before_title'] . esc_html( $title ) . $args['after_title'];
 
 		echo '<dl class="theme-plugin-info">';
 		foreach ( [ 'version', 'updated', 'downloaded' ] as $field ) {
@@ -106,6 +115,8 @@ class Widget extends \WP_Widget {
 				esc_attr( $$key )
 			);
 		}
+
+		echo '<p class="description">' . esc_html__( 'Leave the title blank to use “Theme Info” or “Plugin Info” for the selected type.', 'theme-plugin-info' ) . '</p>';
 
 		foreach ( [ 'type' => [ 'theme' => 'Theme', 'plugin' => 'Plugin' ], 'platform' => [ 'auto' => 'Auto', 'classicpress' => 'ClassicPress', 'wordpress' => 'WordPress', 'github' => 'GitHub' ] ] as $key => $options ) {
 			printf( '<p><label for="%s">%s</label><select class="widefat" id="%s" name="%s">', esc_attr( $this->get_field_id( $key ) ), esc_html( ucfirst( $key ) ), esc_attr( $this->get_field_id( $key ) ), esc_attr( $this->get_field_name( $key ) ) );

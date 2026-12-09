@@ -7,7 +7,9 @@ require __DIR__ . '/bootstrap.php';
 
 use Backdrop\ThemePluginInfo\Fetcher;
 use Backdrop\ThemePluginInfo\Info;
+use Backdrop\ThemePluginInfo\MetaBox;
 use Backdrop\ThemePluginInfo\Shortcodes;
+use Backdrop\ThemePluginInfo\Widget;
 
 $failed = 0;
 
@@ -150,6 +152,97 @@ check( 'shortcode version', $shortcodes->themeInfo( [ 'slug' => 'ecclesiastical'
 check( 'shortcode requires php', $shortcodes->themeInfo( [ 'slug' => 'ecclesiastical', 'field' => 'requires_php' ] ), '7.4' );
 check( 'shortcode unknown field', $shortcodes->themeInfo( [ 'slug' => 'ecclesiastical', 'field' => 'nope' ] ), '' );
 check( 'shortcode missing slug', $shortcodes->themeInfo( [ 'field' => 'version' ] ), '' );
+
+// Meta box: type is derived from the portfolio_type meta.
+$GLOBALS['post_meta'] = [
+	1 => [ 'portfolio_type' => 'ClassicPress Theme', '_tpi_theme_slug' => 'ecclesiastical' ],
+	2 => [ 'portfolio_type' => 'WordPress Plugin', '_tpi_plugin_slug' => 'my-plugin' ],
+	3 => [ 'portfolio_type' => 'ClassicPress Plugin' ],
+	4 => [ '_tpi_plugin_slug' => 'only-plugin' ],
+	5 => [ '_tpi_theme_slug' => 'only-theme' ],
+	6 => [],
+];
+check( 'itemType CP theme', MetaBox::itemType( 1 ), 'theme' );
+check( 'itemType WP plugin', MetaBox::itemType( 2 ), 'plugin' );
+check( 'itemType CP plugin', MetaBox::itemType( 3 ), 'plugin' );
+check( 'itemType slug fallback plugin', MetaBox::itemType( 4 ), 'plugin' );
+check( 'itemType slug fallback theme', MetaBox::itemType( 5 ), 'theme' );
+check( 'itemType unknown', MetaBox::itemType( 6 ), '' );
+
+// Meta box render: only the matching slug field is shown.
+$box = new MetaBox();
+function render_box( $box, $post_id ) {
+	ob_start();
+	$box->render( (object) [ 'ID' => $post_id ] );
+	return (string) ob_get_clean();
+}
+$theme_html = render_box( $box, 1 );
+check( 'theme box shows Theme slug', false !== strpos( $theme_html, 'Theme slug' ), true );
+check( 'theme box hides Plugin slug', false !== strpos( $theme_html, 'Plugin slug' ), false );
+check( 'theme box shows Platform', false !== strpos( $theme_html, 'Platform' ), true );
+check( 'platform label spells names right', false !== strpos( $theme_html, 'Platform (ClassicPress, WordPress, GitHub, auto)' ), true );
+check( 'platform label has no lowercase names', false !== strpos( $theme_html, 'classicpress, wordpress, github' ), false );
+check( 'theme box shows GitHub repo', false !== strpos( $theme_html, 'GitHub repo' ), true );
+$plugin_html = render_box( $box, 2 );
+check( 'plugin box shows Plugin slug', false !== strpos( $plugin_html, 'Plugin slug' ), true );
+check( 'plugin box hides Theme slug', false !== strpos( $plugin_html, 'Theme slug' ), false );
+$unknown_html = render_box( $box, 6 );
+check( 'unknown box shows both slugs', false !== strpos( $unknown_html, 'Theme slug' ) && false !== strpos( $unknown_html, 'Plugin slug' ), true );
+
+// Conditional titles.
+check( 'title helper theme', \Backdrop\ThemePluginInfo\theme_plugin_info_title( 'theme' ), 'Theme Info' );
+check( 'title helper plugin', \Backdrop\ThemePluginInfo\theme_plugin_info_title( 'plugin' ), 'Plugin Info' );
+check( 'title helper unknown', \Backdrop\ThemePluginInfo\theme_plugin_info_title( '' ), 'Theme / Plugin Info' );
+check( 'title helper bogus', \Backdrop\ThemePluginInfo\theme_plugin_info_title( 'bogus' ), 'Theme / Plugin Info' );
+
+// Meta box title follows the item type.
+$GLOBALS['meta_boxes'] = [];
+$box->add( 'backdrop-portfolio', (object) [ 'ID' => 1 ] );
+check( 'meta box title theme', $GLOBALS['meta_boxes'][0]['title'] ?? null, 'Theme Info' );
+$GLOBALS['meta_boxes'] = [];
+$box->add( 'backdrop-portfolio', (object) [ 'ID' => 2 ] );
+check( 'meta box title plugin', $GLOBALS['meta_boxes'][0]['title'] ?? null, 'Plugin Info' );
+$GLOBALS['meta_boxes'] = [];
+$box->add( 'backdrop-portfolio', (object) [ 'ID' => 6 ] );
+check( 'meta box title unknown', $GLOBALS['meta_boxes'][0]['title'] ?? null, 'Theme / Plugin Info' );
+$GLOBALS['meta_boxes'] = [];
+$box->add( 'backdrop-portfolio' );
+check( 'meta box title no post', $GLOBALS['meta_boxes'][0]['title'] ?? null, 'Theme / Plugin Info' );
+
+// Widget title defaults to the conditional title for its type.
+function render_widget( $instance ) {
+	$GLOBALS['transients'] = [];
+	$widget = new Widget();
+	$args = [
+		'before_widget' => '<div>',
+		'after_widget'  => '</div>',
+		'before_title'  => '<h2>',
+		'after_title'   => '</h2>',
+	];
+	ob_start();
+	$widget->widget( $args, $instance );
+	return (string) ob_get_clean();
+}
+$GLOBALS['http_fixtures'] = [
+	'directory.classicpress.net' => [
+		'code' => 200,
+		'body' => json_encode( [ [
+			'title' => [ 'rendered' => 'Ecclesiastical' ],
+			'meta'  => [
+				'current_version' => '0.0.1', 'requires_php' => '7.4',
+				'slug' => 'ecclesiastical', 'published_at' => '1794818258',
+				'downloaded' => '100',
+			],
+		] ] ),
+	],
+];
+$theme_widget = render_widget( [ 'slug' => 'ecclesiastical', 'type' => 'theme', 'title' => '' ] );
+check( 'widget title theme', false !== strpos( $theme_widget, '<h2>Theme Info</h2>' ), true );
+$plugin_widget = render_widget( [ 'slug' => 'ecclesiastical', 'type' => 'plugin', 'title' => '' ] );
+check( 'widget title plugin', false !== strpos( $plugin_widget, '<h2>Plugin Info</h2>' ), true );
+$custom_widget = render_widget( [ 'slug' => 'ecclesiastical', 'type' => 'theme', 'title' => 'My Title' ] );
+check( 'widget custom title kept', false !== strpos( $custom_widget, '<h2>My Title</h2>' ), true );
+check( 'widget custom title no default', false !== strpos( $custom_widget, 'Theme Info' ), false );
 
 echo $failed ? "\n{$failed} failed\n" : "\nAll passed\n";
 exit( $failed ? 1 : 0 );
